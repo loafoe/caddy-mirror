@@ -18,7 +18,6 @@ jobs:
       - uses: renovatebot/github-action@v48.0.3
         env:
           RENOVATE_REPOSITORIES: '${{ github.repository }}'
-          LOG_LEVEL: debug
         with:
           configurationFile: renovate.json
           token: '${{ secrets.GITHUB_TOKEN }}'
