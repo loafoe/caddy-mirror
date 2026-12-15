@@ -19,7 +19,7 @@ import (
 // also received a duplicate of the request.
 func TestIntegrationMirrorsAndPassesThroughPrimary(t *testing.T) {
 	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("hello from primary"))
+		_, _ = w.Write([]byte("hello from primary"))
 	}))
 	defer primary.Close()
 
@@ -63,7 +63,7 @@ func TestIntegrationMirrorsAndPassesThroughPrimary(t *testing.T) {
 		t.Fatalf("building request: %v", err)
 	}
 	resp := tester.AssertResponseCode(req, http.StatusOK)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	respBody, _ := io.ReadAll(resp.Body)
 	if string(respBody) != "hello from primary" {
 		t.Errorf("client got %q, want %q", respBody, "hello from primary")

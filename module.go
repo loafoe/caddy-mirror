@@ -258,7 +258,7 @@ func (m *MirrorTransport) fireMirror(snap requestSnapshot, mu *MirrorUpstream, b
 			zap.String("to", mu.To), zap.Error(err))
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, resp.Body)
 }
 

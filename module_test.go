@@ -41,7 +41,7 @@ func newTestTransport(t *testing.T, mirrors ...*MirrorUpstream) *MirrorTransport
 
 func TestRoundTripNoMirrorsIsPassthrough(t *testing.T) {
 	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("primary"))
+		_, _ = w.Write([]byte("primary"))
 	}))
 	defer primary.Close()
 
@@ -52,7 +52,7 @@ func TestRoundTripNoMirrorsIsPassthrough(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != "primary" {
 		t.Errorf("got %q, want %q", body, "primary")
@@ -61,7 +61,7 @@ func TestRoundTripNoMirrorsIsPassthrough(t *testing.T) {
 
 func TestRoundTripMirrorsFullBody(t *testing.T) {
 	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("primary"))
+		_, _ = w.Write([]byte("primary"))
 	}))
 	defer primary.Close()
 
@@ -81,7 +81,7 @@ func TestRoundTripMirrorsFullBody(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != "primary" {
 		t.Errorf("primary response = %q, want %q (mirror must never affect primary)", body, "primary")
@@ -103,7 +103,7 @@ func TestRoundTripInjectsHeadersWithEnvSecret(t *testing.T) {
 	primaryHeaders := make(chan http.Header, 1)
 	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		primaryHeaders <- r.Header.Clone()
-		w.Write([]byte("primary"))
+		_, _ = w.Write([]byte("primary"))
 	}))
 	defer primary.Close()
 
@@ -129,8 +129,8 @@ func TestRoundTripInjectsHeadersWithEnvSecret(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip: %v", err)
 	}
-	defer resp.Body.Close()
-	io.ReadAll(resp.Body)
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.ReadAll(resp.Body)
 
 	select {
 	case got := <-primaryHeaders:
@@ -165,7 +165,7 @@ func TestRoundTripOversizedBodySkipsMirrorButNotPrimary(t *testing.T) {
 	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		primaryReceived.Store(int64(len(body)))
-		w.Write([]byte("primary"))
+		_, _ = w.Write([]byte("primary"))
 	}))
 	defer primary.Close()
 
@@ -189,8 +189,8 @@ func TestRoundTripOversizedBodySkipsMirrorButNotPrimary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip: %v", err)
 	}
-	defer resp.Body.Close()
-	io.ReadAll(resp.Body)
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.ReadAll(resp.Body)
 
 	if got := primaryReceived.Load(); got != int64(len(bigBody)) {
 		t.Errorf("primary received %d bytes, want %d (oversized body must still be forwarded in full)", got, len(bigBody))
