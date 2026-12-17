@@ -14,6 +14,7 @@ import (
 //	    to <address> [<percent>]
 //	    max_body_size <size>|unlimited
 //	    timeout <duration>
+//	    keepalive <duration>
 //	    header [+|-]<field> [<value|regexp> [<replacement>]]
 //	}
 func (m *MirrorTransport) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
@@ -58,6 +59,16 @@ func (m *MirrorTransport) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 				return d.Errf("invalid timeout %q: %v", d.Val(), err)
 			}
 			m.Timeout = caddy.Duration(dur)
+
+		case "keepalive":
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+			dur, err := caddy.ParseDuration(d.Val())
+			if err != nil {
+				return d.Errf("invalid keepalive %q: %v", d.Val(), err)
+			}
+			m.KeepAliveIdleTimeout = caddy.Duration(dur)
 
 		case "header":
 			if m.Headers == nil {

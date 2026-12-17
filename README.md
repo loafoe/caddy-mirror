@@ -59,6 +59,7 @@ reverse_proxy <primary_upstream> {
         to <address> [<percent>]
         max_body_size <size>|unlimited
         timeout <duration>
+        keepalive <duration>
         header [+|-]<field> [<value>]
     }
 }
@@ -122,6 +123,30 @@ short, but a hung mirror also can't leak goroutines/connections forever.
 transport mirror {
     to shadow:9090
     timeout 2s
+}
+```
+
+#### `keepalive`
+Overrides how long the **primary** upstream connection (not the mirrors)
+is kept alive while idle before Caddy closes it.
+
+**Syntax:** `keepalive <duration>`
+**Default:** `2m` (Caddy's `reverse_proxy` default)
+
+Because `transport mirror` provisions its own primary `http` transport
+internally, the top-level `reverse_proxy transport http { keepalive ... }`
+directive has no effect on it — use this subdirective instead. Set it
+below the upstream's own idle-connection timeout (many servers, including
+OTel collectors, default to around a minute) so Caddy never reuses a
+pooled connection the instant after the upstream has already closed its
+end of it, which otherwise surfaces as a sporadic `read: connection reset
+by peer` error on the primary request.
+
+**Example:**
+```caddyfile
+transport mirror {
+    to shadow:9090
+    keepalive 30s
 }
 ```
 

@@ -38,6 +38,21 @@ func TestUnmarshalCaddyfile(t *testing.T) {
 	}
 }
 
+func TestUnmarshalCaddyfileKeepalive(t *testing.T) {
+	input := `mirror {
+		to mirror1:9090
+		keepalive 30s
+	}`
+	d := caddyfile.NewTestDispenser(input)
+	m := new(MirrorTransport)
+	if err := m.UnmarshalCaddyfile(d); err != nil {
+		t.Fatalf("UnmarshalCaddyfile: %v", err)
+	}
+	if time.Duration(m.KeepAliveIdleTimeout) != 30*time.Second {
+		t.Errorf("KeepAliveIdleTimeout = %v, want 30s", time.Duration(m.KeepAliveIdleTimeout))
+	}
+}
+
 func TestUnmarshalCaddyfileUnlimitedBodySize(t *testing.T) {
 	input := `mirror {
 		to mirror1:9090

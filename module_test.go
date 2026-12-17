@@ -1,6 +1,7 @@
 package caddymirror
 
 import (
+	"context"
 	"io"
 	"math/rand"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp/headers"
+	"github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy"
 	"go.uber.org/zap"
 )
 
@@ -36,6 +38,38 @@ func newTestTransport(t *testing.T, mirrors ...*MirrorUpstream) *MirrorTransport
 		logger:      zap.NewNop(),
 		rand:        rand.New(rand.NewSource(1)),
 		replacer:    caddy.NewReplacer(),
+	}
+}
+
+func TestProvisionAppliesKeepAliveIdleTimeoutToPrimary(t *testing.T) {
+	m := &MirrorTransport{KeepAliveIdleTimeout: caddy.Duration(30 * time.Second)}
+	ctx, cancel := caddy.NewContext(caddy.Context{Context: context.Background()})
+	defer cancel()
+	if err := m.Provision(ctx); err != nil {
+		t.Fatalf("Provision: %v", err)
+	}
+	primary, ok := m.primary.(*reverseproxy.HTTPTransport)
+	if !ok {
+		t.Fatalf("primary = %T, want *reverseproxy.HTTPTransport", m.primary)
+	}
+	if primary.KeepAlive == nil || time.Duration(primary.KeepAlive.IdleConnTimeout) != 30*time.Second {
+		t.Errorf("primary.KeepAlive = %+v, want IdleConnTimeout 30s", primary.KeepAlive)
+	}
+}
+
+func TestProvisionDefaultsKeepAliveWhenUnset(t *testing.T) {
+	m := &MirrorTransport{}
+	ctx, cancel := caddy.NewContext(caddy.Context{Context: context.Background()})
+	defer cancel()
+	if err := m.Provision(ctx); err != nil {
+		t.Fatalf("Provision: %v", err)
+	}
+	primary, ok := m.primary.(*reverseproxy.HTTPTransport)
+	if !ok {
+		t.Fatalf("primary = %T, want *reverseproxy.HTTPTransport", m.primary)
+	}
+	if primary.KeepAlive == nil || time.Duration(primary.KeepAlive.IdleConnTimeout) != 2*time.Minute {
+		t.Errorf("primary.KeepAlive = %+v, want the HTTPTransport default of 2m", primary.KeepAlive)
 	}
 }
 

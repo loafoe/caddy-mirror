@@ -62,6 +62,16 @@ type MirrorTransport struct {
 	// putting them in the config file directly.
 	Headers *headers.HeaderOps `json:"headers,omitempty"`
 
+	// KeepAliveIdleTimeout overrides how long the primary transport (the
+	// real upstream connection, not the mirrors) keeps an idle keep-alive
+	// connection open before closing it. Left unset, it falls back to
+	// Caddy's HTTPTransport default of 2m. Should be set below the
+	// upstream's own idle timeout so Caddy never reuses a pooled
+	// connection the upstream has already closed, which otherwise
+	// surfaces as a "connection reset by peer" error on the primary
+	// request.
+	KeepAliveIdleTimeout caddy.Duration `json:"keepalive_idle_timeout,omitempty"`
+
 	primary  http.RoundTripper
 	client   *http.Client
 	logger   *zap.Logger
@@ -89,6 +99,9 @@ func (m *MirrorTransport) Provision(ctx caddy.Context) error {
 	}
 
 	primary := new(reverseproxy.HTTPTransport)
+	if m.KeepAliveIdleTimeout != 0 {
+		primary.KeepAlive = &reverseproxy.KeepAlive{IdleConnTimeout: m.KeepAliveIdleTimeout}
+	}
 	if err := primary.Provision(ctx); err != nil {
 		return fmt.Errorf("provisioning primary transport: %w", err)
 	}
